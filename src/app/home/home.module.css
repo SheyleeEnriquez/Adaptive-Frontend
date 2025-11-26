@@ -1,0 +1,169 @@
+
+.pageContainer {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: #faf9f8;
+  font-family: 'Century Gothic', 'Apple Gothic', AppleGothic, 'URW Gothic L', 'Avant Garde', sans-serif;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem 3rem;
+  background: linear-gradient(135deg, #1e3c72 0%, #2f589f 100%);
+  border-bottom: 3px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  width: 100%;
+  box-sizing: border-box;
+  backdrop-filter: blur(10px);
+}
+
+.logoContainer h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+  font-family: 'Century Gothic', 'Apple Gothic', AppleGothic, 'URW Gothic L', 'Avant Garde', sans-serif;
+}
+
+.loginForm {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.input {
+  padding: 0.75rem 1rem;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.95);
+  font-family: 'Century Gothic', 'Apple Gothic', AppleGothic, 'URW Gothic L', 'Avant Garde', sans-serif;
+  font-size: 0.95rem;
+  transition: all 0.3s ease;
+}
+
+.input:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+}
+
+.button {
+  padding: 0.75rem 2rem;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #c2defa 0%, #a9d0f6 100%);
+  color: rgb(7, 7, 7);
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: 'Century Gothic', 'Apple Gothic', AppleGothic, 'URW Gothic L', 'Avant Garde', sans-serif;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+  letter-spacing: 0.5px;
+}
+
+.button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+  background: linear-gradient(135deg, #9ac1e7 0%, #b9dbfd 100%);
+}
+
+.button:active {
+  transform: translateY(0);
+}
+
+/* 2. BODY (MAIN CONTENT) */
+.mainContent {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  max-width: 1400px;
+  margin: 2rem auto;
+  background-color: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+/* Columna Izquierda: Carrusel */
+.leftColumn {
+  flex: 1;
+  min-width: 50%;
+}
+
+/* Columna Derecha: Descripción */
+.rightColumn {
+  flex: 1;
+  padding: 3rem;
+  box-sizing: border-box;
+  color: #333;
+}
+
+.rightColumn h1 {
+  color: #1e3c72;
+  margin-top: 0;
+  font-family: 'Century Gothic', 'Apple Gothic', AppleGothic, 'URW Gothic L', 'Avant Garde', sans-serif;
+  font-size: 2.5rem;
+  font-weight: 600;
+}
+
+.rightColumn p {
+  font-size: 1.1rem;
+  line-height: 1.8;
+  color: #555;
+  font-family: 'Century Gothic', 'Apple Gothic', AppleGothic, 'URW Gothic L', 'Avant Garde', sans-serif;
+}
+
+/* 3. FOOTER */
+.footer {
+  padding: 1.5rem;
+  text-align: center;
+  background: linear-gradient(135deg, #162b53 0%, #213d6c 100%);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: 'Century Gothic', 'Apple Gothic', AppleGothic, 'URW Gothic L', 'Avant Garde', sans-serif;
+}
+
+/* --- Responsividad para móviles --- */
+@media (max-width: 900px) {
+  .mainContent {
+    flex-direction: column;
+    margin: 1rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .header {
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1rem;
+  }
+  
+  .logoContainer h2 {
+    font-size: 1.5rem;
+  }
+  
+  .loginForm {
+    flex-direction: column;
+    width: 90%;
+  }
+
+  .input, .button {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .rightColumn {
+    padding: 1.5rem;
+  }
+  
+  .rightColumn h1 {
+    font-size: 2rem;
+  }
+}
