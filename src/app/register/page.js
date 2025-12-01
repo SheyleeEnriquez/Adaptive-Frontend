@@ -11,6 +11,7 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
+  const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
   // --------- LOGIN ---------
   const [loginEmail, setLoginEmail] = useState('');
@@ -50,7 +51,7 @@ export default function AuthPage() {
   useEffect(() => {
     const fetchCourses = async () => {
       try {
-        const res = await fetch('http://localhost:4000/api/courses');
+        const res = await fetch(`${API_URL}/api/courses`);
         const data = await res.json();
         if (data.ok) setDbCourses(data.courses);
         else console.error("Error fetching courses:", data.error);
@@ -73,7 +74,7 @@ export default function AuthPage() {
 
     try {
       setLoading(true);
-      const res = await fetch('http://localhost:4000/api/auth/login', {
+      const res = await fetch(`${API_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -101,7 +102,7 @@ export default function AuthPage() {
         router.push('/admin');
       } else {
         try {
-          const prefRes = await fetch(`http://localhost:4000/api/preferences/${user.id}`);
+          const prefRes = await fetch(`${API_URL}/api/preferences/${user.id}`);
           const prefData = await prefRes.json();
 
           if (prefData.ok && prefData.preferences) {
@@ -169,8 +170,7 @@ export default function AuthPage() {
 
     try {
       setLoading(true);
-
-      const res = await fetch("http://localhost:4000/api/auth/register", {
+      const res = await fetch(`${API_URL}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -331,7 +331,7 @@ export default function AuthPage() {
                       className={styles.input}
                     >
                       <option value="">Selecciona</option>
-                      {[1,2,3,4,5,6,7,8,9,10].map((n) => (
+                      {[1,2,3,4,5,6,7,8].map((n) => (
                         <option key={n} value={n}>{n}° semestre</option>
                       ))}
                     </select>

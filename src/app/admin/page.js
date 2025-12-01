@@ -4,6 +4,9 @@ import h337 from 'heatmap.js';
 import ScenarioViewer from '../components/ScenarioViewer';
 import styles from '../catalog/catalog.module.css'; 
 import { useRouter } from 'next/navigation';
+import ProtectedRoute from '../components/ProtectedRoute';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export default function AdminPage() {
   const router = useRouter();
@@ -55,7 +58,7 @@ const [isLoadingReport, setIsLoadingReport] = useState(false);
   // ---------------------------------------------
   useEffect(() => {
     // Cargar catálogo de cocteles
-    fetch("http://localhost:4000/api/cocktails")
+    fetch(`${API_URL}/api/cocktails`)
       .then(res => res.json())
       .then(data => { 
         if (data.ok) setAllCocktails(data.cocktails); 
@@ -69,7 +72,7 @@ const [isLoadingReport, setIsLoadingReport] = useState(false);
   const fetchCourses = async () => {
     try {
       // Petición GET al endpoint de cursos
-      const res = await fetch("http://localhost:4000/api/courses");
+      const res = await fetch(`${API_URL}/api/courses`);
       const data = await res.json();
       
       // Asumiendo que tu API devuelve { ok: true, courses: [...] }
@@ -87,7 +90,7 @@ const [isLoadingReport, setIsLoadingReport] = useState(false);
     setIsLoadingCourses(true);
     try {
       // Petición POST para guardar la configuración actualizada
-      const res = await fetch("http://localhost:4000/api/courses/update", {
+      const res = await fetch(`${API_URL}/api/courses/update`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ courses }),
@@ -119,7 +122,7 @@ const [isLoadingReport, setIsLoadingReport] = useState(false);
   // Cargar NRCs disponibles
 const fetchReportNRCs = async () => {
   try {
-    const res = await fetch("http://localhost:4000/api/courses");
+    const res = await fetch(`${API_URL}/api/courses`);
     const data = await res.json();
     if (data.ok && Array.isArray(data.courses)) {
       setReportNRCs(data.courses);
@@ -163,7 +166,7 @@ useEffect(() => {
 // Cargar usuarios de un NRC específico
 const fetchNRCUsers = async (nrc) => {
   try {
-    const res = await fetch(`http://localhost:4000/api/users/by-nrc/${nrc}`);
+    const res = await fetch(`${API_URL}/api/users/by-nrc/${nrc}`);
     const data = await res.json();
     if (data.ok && Array.isArray(data.users)) {
       setNrcUsers(data.users);
@@ -177,7 +180,7 @@ const fetchNRCUsers = async (nrc) => {
 const fetchPurchaseReport = async (userId, scenario) => {
   setIsLoadingReport(true);
   try {
-    const res = await fetch(`http://localhost:4000/api/purchases/report?userId=${userId}&scenario=${scenario}`);
+    const res = await fetch(`${API_URL}/api/purchases/report?userId=${userId}&scenario=${scenario}`);
     const data = await res.json();
     if (data.ok) {
       setPurchaseData(data.purchases || []);
@@ -245,97 +248,138 @@ const handleReportScenarioChange = (scenario) => {
   }, [heatmapContainerRef, heatmapInstance, activeTab]);
 
   // Polling de datos cada 2s (SOLO SI ESTAMOS EN DASHBOARD)
-  useEffect(() => {
-    if (activeTab !== 'dashboard') return; // No hacer polling si estamos editando cursos
+useEffect(() => {
+  if (activeTab !== 'dashboard') return;
+  
+  let isMounted = true;
+  
+  const fetchData = async () => {
+  try {
+    const ts = new Date().getTime();
+    // Tu URL ya tiene el timestamp para evitar caché
+    const url = `${API_URL}/api/heatmap?page=/catalog&scenario=${currentScenario}&mode=raw&t=${ts}`;
+    
+    // --- CÓDIGO CORREGIDO ---
+    // Eliminamos { cache: 'no-store' } para no disparar el error de CORS
+    const res = await fetch(url, {
+      method: 'GET' 
+    });
+    // ------------------------
 
-    let isMounted = true;
-
-    const fetchData = async () => {
-      try {
-        const ts = new Date().getTime();
-        const res = await fetch(
-          `http://localhost:4000/api/heatmap?page=/catalog&scenario=${currentScenario}&mode=raw&t=${ts}`,
-          {
-            cache: 'no-store',
-            headers: { 'Cache-Control': 'no-cache' }
-          }
-        );
-        const data = await res.json();
-        
-        if (data.ok && isMounted) {
-          setLastUpdate(new Date().toLocaleTimeString());
-          setInteractions(data.points || []);
-        }
-      } catch (e) { 
-        console.error('❌ Error fetching heatmap:', e); 
-      }
-    };
-
-    fetchData();
-    const intervalId = setInterval(fetchData, 2000);
-
-    return () => {
-      isMounted = false;
-      clearInterval(intervalId);
-    };
-  }, [currentScenario, activeTab]);
+    console.log('✅ Response status:', res.status);
+    
+    if (!res.ok) {
+      throw new Error(`HTTP error! status: ${res.status}`);
+    }
+    
+    const data = await res.json();
+    
+    if (data.ok && isMounted) {
+      setLastUpdate(new Date().toLocaleTimeString());
+      setInteractions(data.points || []);
+    }
+  } catch (e) { 
+    console.error('❌ Error fetching heatmap:', e);
+    console.error('❌ Error completo:', JSON.stringify(e, null, 2));
+  }
+};
+  
+  fetchData();
+  const intervalId = setInterval(fetchData, 2000);
+  
+  return () => {
+    isMounted = false;
+    clearInterval(intervalId);
+  };
+}, [currentScenario, activeTab]);
 
   // useEffect para manejar el heatmap general en el dashboard
-useEffect(() => {
-  if (activeTab !== 'dashboard') return; // Solo si estamos en el dashboard
-  if (!heatmapInstance || !catalogContainerRef.current) return;
+// useEffect para manejar el heatmap general en el dashboard
+  useEffect(() => {
+    if (activeTab !== 'dashboard') return;
+    if (!heatmapInstance || !catalogContainerRef.current) return;
 
-  const updateHeatmap = () => {
-    const width = catalogContainerRef.current?.clientWidth;
-    const height = catalogContainerRef.current?.clientHeight;
+    const updateHeatmap = () => {
+      // 1. Obtenemos las dimensiones REALES actuales del contenedor
+      const container = catalogContainerRef.current;
+      const width = container.scrollWidth || container.clientWidth;
+      const height = container.scrollHeight || container.clientHeight;
 
-    if (!width || !height) return;
+      if (!width || !height) return;
 
-    const rawPoints = interactions.map((click) => {
-      const xNorm = Number(click.x_pct) / 100;
-      const yNorm = Number(click.y_pct) / 100;
-      return {
-        x: Math.floor(xNorm * width),
-        y: Math.floor(yNorm * height),
-        value: 1 
-      };
-    });
+      // --- CORRECCIÓN CLAVE: Forzar dimensiones del canvas ---
+      // Buscamos el canvas generado por heatmap.js y forzamos su tamaño
+      // para que coincida pixel por pixel con el contenedor.
+      const canvas = heatmapContainerRef.current?.querySelector('canvas');
+      if (canvas) {
+        // Si el tamaño interno del canvas no coincide con el contenedor, lo actualizamos
+        if (canvas.width !== width || canvas.height !== height) {
+           canvas.width = width;
+           canvas.height = height;
+           canvas.style.width = width + 'px';
+           canvas.style.height = height + 'px';
+           // Importante: al cambiar dimensiones, heatmap.js a veces necesita reiniciarse
+           // pero intentaremos solo actualizar los datos primero.
+           heatmapInstance.configure({ width: width, height: height });
+        }
+      }
+      // -------------------------------------------------------
 
-    const clusterRadius = 30; 
-    const clusteredPoints = [];
-
-    rawPoints.forEach((p) => {
-      if (Number.isNaN(p.x) || Number.isNaN(p.y)) return;
-      const existingClusterIdx = clusteredPoints.findIndex(c => {
-        const dx = c.x - p.x;
-        const dy = c.y - p.y;
-        return Math.sqrt(dx * dx + dy * dy) <= clusterRadius;
+      const rawPoints = interactions.map((click) => {
+        // Parseamos a float por seguridad
+        const xPct = parseFloat(click.x_pct);
+        const yPct = parseFloat(click.y_pct);
+        
+        // Calculamos posición basada en el ancho/alto ACTUALIZADO
+        const x = Math.floor((xPct / 100) * width);
+        const y = Math.floor((yPct / 100) * height);
+        
+        return {
+          x: x,
+          y: y,
+          value: 1
+        };
       });
 
-      if (existingClusterIdx >= 0) {
-        clusteredPoints[existingClusterIdx].value += p.value;
-      } else {
-        clusteredPoints.push({ ...p });
+      // (El resto de tu lógica de clustering se mantiene igual)
+      const clusterRadius = 30; 
+      const clusteredPoints = [];
+
+      rawPoints.forEach((p) => {
+        if (Number.isNaN(p.x) || Number.isNaN(p.y)) return;
+        const existingClusterIdx = clusteredPoints.findIndex(c => {
+          const dx = c.x - p.x;
+          const dy = c.y - p.y;
+          return Math.sqrt(dx * dx + dy * dy) <= clusterRadius;
+        });
+
+        if (existingClusterIdx >= 0) {
+          clusteredPoints[existingClusterIdx].value += p.value;
+        } else {
+          clusteredPoints.push({ ...p });
+        }
+      });
+
+      if (clusteredPoints.length === 0) {
+        heatmapInstance.setData({ max: 0, data: [] });
+        return;
       }
-    });
 
-    if (clusteredPoints.length === 0) {
-      heatmapInstance.setData({ max: 0, data: [] });
-      return;
-    }
+      const maxValue = Math.max(...clusteredPoints.map(p => p.value));
 
-    const maxValue = Math.max(...clusteredPoints.map(p => p.value));
+      heatmapInstance.setData({
+        max: maxValue,
+        min: 0,
+        data: clusteredPoints
+      });
+    };
 
-    heatmapInstance.setData({
-      max: maxValue,
-      min: 0,
-      data: clusteredPoints
-    });
-  };
-
-  const timer = setTimeout(updateHeatmap, 200);
-  return () => clearTimeout(timer);
-}, [interactions, heatmapInstance, activeTab]);  // Solo se ejecuta si estamos en 'dashboard'
+    // Ejecutamos inmediatamente y luego con un pequeño delay para asegurar carga de imágenes
+    updateHeatmap();
+    const timer = setTimeout(updateHeatmap, 500); // Subimos un poco el tiempo a 500ms
+    
+    return () => clearTimeout(timer);
+  }, [interactions, heatmapInstance, activeTab]);
 // ============================================================
 // 🔥 EFECTO UNIFICADO PARA REPORTES (CORREGIDO)
 // ============================================================
@@ -354,57 +398,99 @@ const drawReportHeatmap = () => {
 
     if (!parent || !container) return;
 
-    // 1. Obtenemos dimensiones. 
-    // Usamos scrollWidth/scrollHeight para asegurar cubrir todo si hay scroll
+    // 1. Dimensiones
     const width = parent.scrollWidth || parent.offsetWidth;
     const height = parent.scrollHeight || parent.offsetHeight;
 
     if (width === 0 || height === 0) return;
 
-    // 2. Ajustamos el contenedor
-    container.style.width = '100%'; 
+    // 2. Ajustar contenedor
+    container.style.width = '100%';
     container.style.height = '100%';
-    container.innerHTML = ""; // Limpiar anterior
+    container.innerHTML = ""; 
 
-    // 3. Crear instancia
+    // 3. Instancia (Ya con tus estilos igualados)
     const instance = h337.create({
       container: container,
-      radius: 70,
-      maxOpacity: 0.8,
+      radius: 70,       // IGUAL AL DASHBOARD
+      maxOpacity: 0.6,  // IGUAL AL DASHBOARD
       minOpacity: 0,
-      blur: 0.75,
+      blur: 0.45,       // IGUAL AL DASHBOARD
       backgroundColor: 'rgba(0,0,0,0)',
       gradient: {
-        '.2': '#304FFE', '.4': '#00E5FF', '.6': '#00E676', '.8': '#FFEA00', '.95': '#FF1744'
+          '.15': '#0024FF',
+          '.35': '#00A4FF',
+          '.55': '#00FFC8',
+          '.70': '#F5FF4D',
+          '.82': '#7CFF7C',
+          '.90': '#FF8A5C',
+          '.97': '#FF0000'
       }
     });
 
-    // 4. 🔥 REGLA DE ORO: Forzar estilos al canvas generado 🔥
+    // 4. Forzar estilos del canvas (Tu fix anterior)
     const canvas = container.querySelector('canvas');
     if (canvas) {
         canvas.style.width = '100%';
         canvas.style.height = '100%';
-        canvas.style.position = 'absolute'; // Relativo al div del grid
+        canvas.width = width;  // Le decimos: "Tu resolución interna es EXACTAMENTE el ancho del contenedor"
+        canvas.height = height;
+        canvas.style.position = 'absolute';
         canvas.style.top = '0';
         canvas.style.left = '0';
-        // Esto es crucial: heatmap.js a veces pone dimensiones fijas en px que no coinciden
-        canvas.width = width; 
+        canvas.width = width;
         canvas.height = height;
     }
 
-    // 5. Mapear datos (Usando las dimensiones que medimos)
-    const dataPoints = interactions.map((click) => {
+    // ============================================================
+    // 🔥 AQUÍ ESTABA LA DIFERENCIA: AHORA USAMOS CLUSTERING 🔥
+    // ============================================================
+    
+    // A. Mapear puntos a coordenadas reales
+    const rawPoints = interactions.map((click) => {
         const x = Math.floor((Number(click.x_pct) / 100) * width);
         const y = Math.floor((Number(click.y_pct) / 100) * height);
         return { x, y, value: 1 };
-      })
-      .filter((p) => !isNaN(p.x) && !isNaN(p.y));
+    }).filter((p) => !isNaN(p.x) && !isNaN(p.y));
 
-    const maxVal = dataPoints.length > 0 ? 5 : 10;
+    // B. Lógica de Agrupación (Clustering) - IDÉNTICA AL DASHBOARD
+    const clusterRadius = 30; 
+    const clusteredPoints = [];
+
+    rawPoints.forEach((p) => {
+        // Buscar si ya existe un punto cercano en el array agrupado
+        const existingClusterIdx = clusteredPoints.findIndex(c => {
+            const dx = c.x - p.x;
+            const dy = c.y - p.y;
+            return Math.sqrt(dx * dx + dy * dy) <= clusterRadius;
+        });
+
+        if (existingClusterIdx >= 0) {
+            // Si existe, sumamos valor (hacemos la mancha más "caliente")
+            clusteredPoints[existingClusterIdx].value += p.value;
+        } else {
+            // Si no, creamos un nuevo punto
+            clusteredPoints.push({ ...p });
+        }
+    });
+
+    // C. Si no hay datos, limpiamos
+    if (clusteredPoints.length === 0) {
+        instance.setData({ max: 0, data: [] });
+        return;
+    }
+
+    // D. Calcular el Máximo Dinámico (Para que el rojo sea consistente)
+    const maxValue = Math.max(...clusteredPoints.map(p => p.value));
+
+    // E. Pintar los datos agrupados
+    instance.setData({
+        max: maxValue, // Usamos el máximo real calculado, no un número fijo
+        min: 0,
+        data: clusteredPoints
+    });
     
-    instance.setData({ max: maxVal, min: 0, data: dataPoints });
-    
-    console.log(`📊 Reporte Grid generado: ${width}x${height}`);
+    console.log(`📊 Reporte generado con Clustering: ${width}x${height}`);
 };
   // 8. Ejecutar con Delay
   // Damos 300ms para asegurar que el cambio de pestaña terminó y las imágenes ocuparon su espacio
@@ -417,17 +503,15 @@ const drawReportHeatmap = () => {
 const fetchUserHeatmap = async (userId) => {
   try {
     const ts = new Date().getTime();
-    const res = await fetch(
-      `http://localhost:4000/api/heatmap/user?userId=${userId}&scenario=${selectedReportScenario}&t=${ts}`,
-      {
-        cache: 'no-store',
-        headers: { 'Cache-Control': 'no-cache' }
-      }
-    );
-    const data = await res.json();
+    
+    // --- CÓDIGO CORREGIDO ---
+    // Eliminamos el segundo argumento con los headers
+    const res = await fetch(`${API_URL}/api/heatmap/user?userId=${userId}&scenario=${selectedReportScenario}&t=${ts}`);
+    // ------------------------
 
+    const data = await res.json();
     if (data.ok) {
-      setInteractions(data.points || []); // Actualiza el estado con las interacciones del usuario
+      setInteractions(data.points || []); 
     }
   } catch (e) {
     console.error('❌ Error fetching user heatmap:', e);
@@ -931,6 +1015,7 @@ if (activeTab === 'reports') {
 }
   // --- VISTA: DASHBOARD (HEATMAP) ---
   return (
+    <ProtectedRoute>
     <div className={styles.pageContainer}>
       <style jsx global>{`
         .heatmap-canvas {
@@ -953,46 +1038,115 @@ if (activeTab === 'reports') {
         }
       `}</style>
 
-      <header className={styles.header}>
-        <div className={styles.logoContainer}>
-          <h2>Admin Dashboard - Escenario {currentScenario}</h2>
+      <header 
+        className={styles.header} 
+        style={{ 
+          // 🔥 AJUSTE MEDIO: 60px es un estándar cómodo (ni muy fino, ni muy grueso)
+          height: '80px', 
+          minHeight: 'unset', 
+          padding: '0 20px', 
+          display: 'flex', 
+          alignItems: 'center', 
+          justifyContent: 'space-between',
+          background: '#2b3e5d',
+          boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+        }}
+      >
+        <div className={styles.logoContainer} style={{ margin: 0, padding: 0 }}>
+          {/* Título un poco más presente */}
+          <h2 style={{ fontSize: '1.6rem', margin: 0, color: 'white', whiteSpace: 'nowrap' }}>
+            Admin Dashboard - Escenario {currentScenario}
+          </h2>
         </div>
         
-        <div style={{ display: 'flex', gap: '10px' }}>
-          {/* Botón Nuevo: Gestionar Cursos */}
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', height: '100%' }}>
+          {/* Botón Editar Cursos */}
           <button 
              className={styles.scenarioButton}
              onClick={() => setActiveTab('courses')}
-             style={{ background: '#2196F3', color: 'white', marginRight: '15px' }}
+             style={{ 
+               background: '#2196F3', 
+               color: 'white', 
+               marginRight: '5px',
+               // Tamaño medio
+               padding: '6px 14px',
+               fontSize: '0.85rem',
+               height: '36px',          // Subimos de 28px a 36px
+               borderRadius: '6px',
+               display: 'flex', alignItems: 'center', gap: '6px',
+               border: 'none', cursor: 'pointer'
+             }}
           >
              ⚙️ Editar Cursos
           </button>
+
+          {/* Botón Reportes */}
           <button 
             className={styles.scenarioButton}
             onClick={() => setActiveTab('reports')}
-            style={{ background: '#FF9800', color: 'white', marginRight: '15px' }}
+            style={{ 
+              background: '#FF9800', 
+              color: 'white', 
+              marginRight: '15px',
+              // Tamaño medio
+              padding: '6px 14px',
+              fontSize: '0.85rem',
+              height: '36px',
+              borderRadius: '6px',
+              display: 'flex', alignItems: 'center', gap: '6px',
+              border: 'none', cursor: 'pointer'
+            }}
           >
             📊 Reportes
           </button>
-          {[1,2,3,4,5,6].map(num => (
-            <button 
-              key={num} 
-              onClick={() => setCurrentScenario(num)}
-              className={`${styles.scenarioButton} ${currentScenario === num ? styles.scenarioButtonActive : ''}`}
-            >
-              Esc {num}
-            </button>
-          ))}
+
+          {/* Grupo de Escenarios */}
+          <div style={{ display: 'flex', background: 'rgba(255,255,255,0.1)', padding: '3px', borderRadius: '6px' }}>
+            {[1,2,3,4,5,6].map(num => (
+              <button 
+                key={num} 
+                onClick={() => setCurrentScenario(num)}
+                className={`${styles.scenarioButton} ${currentScenario === num ? styles.scenarioButtonActive : ''}`}
+                style={{
+                  width: '32px',        // Un poco más anchos y cómodos
+                  height: '32px',
+                  margin: '0 2px',
+                  padding: 0,
+                  fontSize: '0.9rem',
+                  display: 'flex', justifyContent: 'center', alignItems: 'center',
+                  minWidth: 'unset',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  background: currentScenario === num ? 'white' : 'transparent',
+                  color: currentScenario === num ? '#2b3e5d' : 'rgba(255,255,255,0.7)',
+                  fontWeight: currentScenario === num ? 'bold' : 'normal'
+                }}
+              >
+                {num}
+              </button>
+            ))}
+          </div>
+
+          {/* Separador */}
+          <div style={{ height: '25px', width: '1px', background: 'rgba(255,255,255,0.2)', margin: '0 5px' }}></div>
+
+          {/* Botón Logout */}
           <button 
             className={`${styles.iconButton} ${styles.logoutBtn}`} 
             onClick={handleLogout} 
             title="Cerrar Sesión"
+            style={{ 
+              padding: '0 10px', 
+              height: '36px', 
+              display: 'flex', alignItems: 'center',
+              background: 'transparent', border: 'none', cursor: 'pointer'
+            }}
           >
             <span style={{ fontSize: '1.2rem' }}>🚪</span>
           </button>
         </div>
       </header>
-
       {/* Barra de estado */}
       <div style={{ 
         width: '100%', 
@@ -1035,16 +1189,18 @@ if (activeTab === 'reports') {
         </div>
       </div>
 
-      <main className={styles.mainContent} style={{ padding: '1rem 2rem' }}>
+      <main className={styles.mainContent} style={{ padding: '1rem 2rem'}}>
         <div 
           ref={catalogContainerRef}
           style={{ 
             position: 'relative', 
             width: '100%', 
-            maxWidth: '1400px', 
+            maxWidth: '1000px', 
             margin: '0 auto',
-            minHeight: '600px',
-            isolation: 'isolate' 
+            // Usar 'fit-content' ayuda a que el alto sea exactamente el de las imágenes
+            height: 'fit-content', 
+            minHeight: 'auto', // Asegúrate de quitar cualquier min-height fijo
+            isolation: 'isolate'
           }}
         >
           {/* Capa 1: catálogo */}
@@ -1065,5 +1221,6 @@ if (activeTab === 'reports') {
         </div>
       </main>
     </div>
+    </ProtectedRoute>
   );
 }

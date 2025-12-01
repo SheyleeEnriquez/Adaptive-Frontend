@@ -1,10 +1,9 @@
 'use client';
 
-'use client';
-
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import styles from './form.module.css';
+import ProtectedRoute from '../components/ProtectedRoute';
 
 // Ingredientes sugeridos
 const INGREDIENTS_BY_PROFILE = {
@@ -12,6 +11,7 @@ const INGREDIENTS_BY_PROFILE = {
   CREMOSO: ['Leche', 'Crema', 'Crema de coco', 'Helado', 'Chocolate', 'Café'],
   FRUTAL: ['Fresa', 'Piña', 'Mango', 'Granadina', 'Arándano', 'Sandía'],
 };
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export default function PreferencesSurveyPage() {
   const [step, setStep] = useState(0);
@@ -51,7 +51,7 @@ export default function PreferencesSurveyPage() {
   useEffect(() => {
     const fetchCocktails = async () => {
       try {
-        const res = await fetch('http://localhost:4000/api/cocktails'); 
+        const res = await fetch(`${API_URL}/api/cocktails`);
         const data = await res.json();
         if (data.ok) {
           setDbCocktails(data.cocktails);
@@ -147,7 +147,7 @@ export default function PreferencesSurveyPage() {
     };
 
     try {
-      const res = await fetch('http://localhost:4000/api/preferences', {
+      const res = await fetch(`${API_URL}/api/preferences`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -191,6 +191,7 @@ export default function PreferencesSurveyPage() {
   }
 
   return (
+    <ProtectedRoute>
     <div className={styles.pageContainer}>
       <header className={styles.header}>
         <div className={styles.logoContainer}>
@@ -441,5 +442,7 @@ export default function PreferencesSurveyPage() {
         </p>
       </footer>
     </div>
+    
+    </ProtectedRoute>
   );
 }

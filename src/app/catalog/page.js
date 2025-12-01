@@ -3,6 +3,8 @@ import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import ScenarioViewer from '../components/ScenarioViewer';
 import styles from './catalog.module.css';
+import ProtectedRoute from '../components/ProtectedRoute';
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 const POS = { 1: 0, 2: 1, 3: 4, 4: 3, 5: 5, 6: 2 };
 
@@ -52,9 +54,9 @@ export default function CatalogPage() {
 
         // ✅ MODIFICADO: Agregamos la petición del escenario asignado
         const [cocktailsRes, prefsRes, scenarioRes] = await Promise.all([
-          fetch("http://localhost:4000/api/cocktails"),
-          fetch(`http://localhost:4000/api/preferences/${idUsuario}`),
-          fetch(`http://localhost:4000/api/users/${idUsuario}/enrolled-scenario`) // <-- Nueva petición
+          fetch(`${API_URL}/api/cocktails`),
+          fetch(`${API_URL}/api/preferences/${idUsuario}`),
+          fetch(`${API_URL}/api/users/${idUsuario}/enrolled-scenario`) // <-- Nueva petición
         ]);
 
         const cocktailsData = await cocktailsRes.json();
@@ -231,7 +233,7 @@ export default function CatalogPage() {
 
       console.log('📤 Enviando interacción:', payload);
 
-      const response = await fetch("http://localhost:4000/api/interactions", {
+      const response = await fetch(`${API_URL}/api/interactions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -251,6 +253,7 @@ export default function CatalogPage() {
   const currentProducts = getScenarioProducts();
 
   return (
+    <ProtectedRoute>
     <div className={styles.pageContainer}>
       <header className={styles.header}>
         <div className={styles.logoContainer}>
@@ -324,5 +327,6 @@ export default function CatalogPage() {
         <p>&copy; {new Date().getFullYear()} Banana's Cocktails - Tesis.</p>
       </footer>
     </div>
+    </ProtectedRoute>
   );
 }

@@ -45,7 +45,7 @@
 
 .catalogContainer {
   width: 100%;
-  max-width: 1400px;
+  max-width: 1000px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -111,7 +111,7 @@
 .scenarioButtons {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 1rem;
+  gap: 0.5rem;
 }
 
 .scenarioButton {
