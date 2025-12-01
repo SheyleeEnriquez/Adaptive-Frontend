@@ -1015,7 +1015,7 @@ if (activeTab === 'reports') {
 }
   // --- VISTA: DASHBOARD (HEATMAP) ---
   return (
-    <ProtectedRoute>
+    
     <div className={styles.pageContainer}>
       <style jsx global>{`
         .heatmap-canvas {
@@ -1221,6 +1221,5 @@ if (activeTab === 'reports') {
         </div>
       </main>
     </div>
-    </ProtectedRoute>
   );
 }
